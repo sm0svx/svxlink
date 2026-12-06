@@ -407,6 +407,29 @@ bool Logic::initialize(Async::Config& cfgobj, const std::string& logic_name)
   cfg().getValue(name(), "FX_GAIN_NORMAL", fx_gain_normal);
   cfg().getValue(name(), "FX_GAIN_LOW", fx_gain_low);
 
+  int tx_audio_prio_rx = 20;
+  int tx_audio_prio_logic_con = 10;
+  int tx_audio_prio_module = 0;
+  struct
+  {
+    const char *tag;
+    int *value;
+  } tx_audio_priorities[] = {
+    {"TX_AUDIO_PRIO_RX", &tx_audio_prio_rx},
+    {"TX_AUDIO_PRIO_LOGIC_CON", &tx_audio_prio_logic_con},
+    {"TX_AUDIO_PRIO_MODULE", &tx_audio_prio_module}
+  };
+  for (const auto& priority : tx_audio_priorities)
+  {
+    if (!cfg().getValue(name(), priority.tag, *priority.value, true))
+    {
+      cerr << "*** ERROR: Illegal value for configuration variable "
+           << name() << "/" << priority.tag << endl;
+      cleanup();
+      return false;
+    }
+  }
+
   AudioSource *prev_rx_src = 0;
 
     // Create the RX object
@@ -490,7 +513,7 @@ bool Logic::initialize(Async::Config& cfgobj, const std::string& logic_name)
 
     // Connect the direct RX to TX audio valve to the TX audio selector
   tx_audio_selector->addSource(rpt_valve);
-  tx_audio_selector->enableAutoSelect(rpt_valve, 20);
+  tx_audio_selector->enableAutoSelect(rpt_valve, tx_audio_prio_rx);
 
     // Connect incoming intra logic audio to the TX audio selector
     // through a stream state detector
@@ -500,7 +523,7 @@ bool Logic::initialize(Async::Config& cfgobj, const std::string& logic_name)
 	mem_fun(*this, &Logic::logicConInStreamStateChanged));
   logic_con_in->addSink(logic_con_in_idle_det, true);
   tx_audio_selector->addSource(logic_con_in_idle_det);
-  tx_audio_selector->enableAutoSelect(logic_con_in_idle_det, 10);
+  tx_audio_selector->enableAutoSelect(logic_con_in_idle_det, tx_audio_prio_logic_con);
 
     // Create a selector and a splitter to handle audio from modules
   audio_from_module_selector = new AudioSelector;
@@ -515,7 +538,7 @@ bool Logic::initialize(Async::Config& cfgobj, const std::string& logic_name)
 	mem_fun(*this, &Logic::audioFromModuleStreamStateChanged));
   audio_from_module_splitter->addSink(audio_from_module_idle_det, true);
   tx_audio_selector->addSource(audio_from_module_idle_det);
-  tx_audio_selector->enableAutoSelect(audio_from_module_idle_det, 0);
+  tx_audio_selector->enableAutoSelect(audio_from_module_idle_det, tx_audio_prio_module);
 
     // Connect audio from modules to the inter logic audio output
   passthrough = new AudioPassthrough;

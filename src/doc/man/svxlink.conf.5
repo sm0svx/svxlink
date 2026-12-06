@@ -354,6 +354,24 @@ The gain (dB) to use for audio effects and announcements when there is other tra
 This gain is normally set to something like \-12dB so that announcements and audio effects
 are attenuated when there is other traffic present.
 .TP
+.B TX_AUDIO_PRIO_RX
+Integer selection priority for direct receiver audio sent to the transmitter
+by the repeater logic. Default: 20.
+.TP
+.B TX_AUDIO_PRIO_LOGIC_CON
+Integer selection priority for audio received from another logic core.
+Default: 10.
+.TP
+.B TX_AUDIO_PRIO_MODULE
+Integer selection priority for audio received from any module, including
+EchoLink. Default: 0. This setting affects all modules, not just EchoLink.
+.PP
+Higher priority audio interrupts lower priority audio. At equal priorities,
+the first active source keeps the transmitter until its audio stream ends;
+the other source can then be selected. To give module audio and RF equal
+priority, set TX_AUDIO_PRIO_MODULE=20 and leave TX_AUDIO_PRIO_RX=20.
+These priorities do not affect announcement audio mixed into the transmitter.
+.TP
 .B QSO_RECORDER
 The QSO recorder is used to write all received audio to files on disk. The
 format for this configuration variable is <command>:<config section>. The
