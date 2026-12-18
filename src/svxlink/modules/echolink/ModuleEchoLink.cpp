@@ -132,6 +132,9 @@ namespace {
   const char* CFG_ACCEPT_INCOMING = "ACCEPT_INCOMING";
   const char* CFG_REJECT_OUTGOING = "REJECT_OUTGOING";
   const char* CFG_ACCEPT_OUTGOING = "ACCEPT_OUTGOING";
+  const char* CFG_LOCATION        = "LOCATION";
+  const char* CFG_SYSOPNAME       = "SYSOPNAME";
+  const char* CFG_DESCRIPTION     = "DESCRIPTION";
 };
 
 
@@ -2264,6 +2267,43 @@ void ModuleEchoLink::cfgValueUpdated(const std::string& section,
   else if (tag == CFG_ACCEPT_OUTGOING)
   {
     setAcceptOutgoingRegex();
+  }
+  else if (tag == CFG_LOCATION)
+  {
+    std::string new_location;
+    if (cfg().getValue(cfgName(), CFG_LOCATION, new_location))
+    {
+      if (new_location.size() > Directory::MAX_DESCRIPTION_SIZE)
+      {
+        cerr << "*** WARNING: The value of " << cfgName() << "/"
+             << CFG_LOCATION << " is too long. Maximum length is "
+             << Directory::MAX_DESCRIPTION_SIZE << " characters.\n";
+        new_location.resize(Directory::MAX_DESCRIPTION_SIZE);
+      }
+      location = new_location;
+      if (max_qsos < 2)
+      {
+        dir->setDescription(location);
+        dir->refreshRegistration();
+      }
+      else
+      {
+        updateDescription();
+      }
+    }
+  }
+  else if (tag == CFG_SYSOPNAME)
+  {
+      // New connections read SYSOPNAME from the configuration when they are
+      // created. The local copy is used in the info message sent to
+      // connected stations.
+    cfg().getValue(cfgName(), CFG_SYSOPNAME, sysop_name);
+  }
+  else if (tag == CFG_DESCRIPTION)
+  {
+      // New connections read DESCRIPTION from the configuration when they
+      // are created
+    cfg().getValue(cfgName(), CFG_DESCRIPTION, description);
   }
 } /* ModuleEchoLink::cfgValueUpdated */
 

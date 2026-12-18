@@ -106,6 +106,8 @@ The callsign to use to login to the EchoLink directory server.
 .TP
 .B SYSOPNAME
 The name of the person or club that is responsible for this system. 
+This configuration variable can be changed at runtime using the CFG command on
+the logic core COMMAND_PTY. The new value is used for new connections.
 .TP
 .B PASSWORD
 The EchoLink directory server password to use. 
@@ -114,6 +116,9 @@ The EchoLink directory server password to use.
 The location of the station. Note: In the default configuration file the value
 of this configuration variable starts with "[Svx]". This is of course not
 necessary but it's fun to see which other stations are running SvxLink. 
+This configuration variable can be changed at runtime using the CFG command on
+the logic core COMMAND_PTY. The directory server registration is then updated
+immediately.
 .TP
 .B PROXY_SERVER
 If set, connect to the given EchoLink proxy server host. All EchoLink
@@ -175,6 +180,10 @@ Set this to the time in seconds that you want in between autoconnect tries.
 A longer description that is sent to remote stations upon connection. This
 description should typically include detailed station information like QTH,
 transceiver frequency/power, antenna, CTCSS tone frequency etc.
+This configuration variable can be changed at runtime using the CFG command on
+the logic core COMMAND_PTY, e.g.
+CFG ModuleEchoLink DESCRIPTION "First line\\nSecond line\\n".
+The new value is used for new connections.
 .TP
 .B COMMAND_PTY
 Specify the path to a PTY that can be used to control the EchoLink module from

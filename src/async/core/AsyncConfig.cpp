@@ -45,6 +45,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include <iostream>
 #include <cassert>
 #include <cstring>
+#include <vector>
 
 
 /****************************************************************************
@@ -259,6 +260,20 @@ void Config::setValue(const std::string& section, const std::string& tag,
     }
   }
 } /* Config::setValue */
+
+
+bool Config::parseValueString(const std::string& str, std::string& value)
+{
+  std::vector<char> buf(str.begin(), str.end());
+  buf.push_back('\0');
+  const char *val = parseValue(buf.data());
+  if (val == 0)
+  {
+    return false;
+  }
+  value = val;
+  return true;
+} /* Config::parseValueString */
 
 
 /****************************************************************************
