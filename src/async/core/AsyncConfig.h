@@ -617,6 +617,22 @@ class Config
       	      	  const std::string& value);
 
     /**
+     * @brief   Parse a value string using configuration file syntax
+     * @param   str       The string to parse
+     * @param   value     The parsed value is returned here
+     * @return  Returns \em true on success or \em false on a syntax error
+     *
+     * The string is parsed in the same way as the value part of a
+     * configuration file line. Leading and trailing spaces are removed. If
+     * the value is enclosed in double quotes, the quotes are removed. The
+     * escape sequences \\n, \\r, \\t, \\\\ and \\" are translated. This is
+     * useful when a value is given at runtime, e.g. through a command PTY.
+     * Note that, unlike in a configuration file, multiple quoted strings
+     * are not concatenated.
+     */
+    bool parseValueString(const std::string& str, std::string& value);
+
+    /**
      * @brief   Set the value of a configuration variable (generic type)
      * @param   section   The name of the section where the configuration
      *                    variable is located

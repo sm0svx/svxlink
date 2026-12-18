@@ -452,7 +452,10 @@ Valid commands:
 .IP \(bu 4
 .BR "CFG <section> <tag> <value>" " --"
 Set a configuration variable. Only a few configuration variables support being
-set at runtime. Example: CFG RepeaterLogic ONLINE 0.
+set at runtime. The value is the rest of the line. It is parsed using the same
+syntax as in the configuration file so it may contain spaces and the escape
+sequences \\n, \\r, \\t, \\\\ and \\". Enclose the value in double quotes to
+keep leading or trailing spaces. Example: CFG RepeaterLogic ONLINE 0.
 .IP \(bu 4
 .BR "EVENT <event name> [<arg> ...]" " --"
 Call an event handler (TCL function). It is important to specify the correct

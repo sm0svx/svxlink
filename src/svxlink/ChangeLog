@@ -13,6 +13,17 @@
 * SvxReflector: The JSON error message body was never sent for 404 and 501
   responses from the HTTP status server.
 
+* The CFG command on the logic core COMMAND_PTY now takes the rest of the line
+  as the value, parsed using configuration file syntax. Values may now contain
+  spaces and escape sequences like \n.
+
+* ModuleEchoLink: The LOCATION, SYSOPNAME and DESCRIPTION configuration
+  variables can now be changed at runtime using the CFG PTY command. A new
+  LOCATION is sent to the directory server immediately. New SYSOPNAME and
+  DESCRIPTION values are used for new connections. This makes it possible to
+  update the station information, e.g. with weather alerts, without restarting
+  SvxLink.
+
 
 
  1.10.3 -- ?? ??? 2026

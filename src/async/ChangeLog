@@ -8,6 +8,9 @@
 
 * HttpServerConnection: Added reason phrases for status codes 400, 405 and 500.
 
+* New Config::parseValueString function that parses a value string using the
+  same syntax as the value part of a configuration file line.
+
 
 
  1.9.1 -- 26 Jul 2026

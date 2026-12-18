@@ -1171,8 +1171,13 @@ void Logic::commandPtyCmdReceived(const void *buf, size_t count)
   }
   if (cmd == "CFG")
   {
-    std::string section, tag, value;
-    if (!(ss >> section >> tag >> value) || !ss.eof())
+      // The value is the rest of the line. It is parsed using the same
+      // syntax as in a configuration file so that it may contain spaces and
+      // escape sequences, optionally enclosed in double quotes.
+    std::string section, tag, raw_value, value;
+    if (!(ss >> section >> tag) ||
+        !std::getline(ss >> std::ws, raw_value) ||
+        !cfg().parseValueString(raw_value, value))
     {
       std::cerr << "*** ERROR: Invalid PTY command in logic "
                 << name() << ": \"" << cmdline << "\". "
