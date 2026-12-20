@@ -128,7 +128,7 @@ class SineGenerator : public Async::AudioSource
   public:
     explicit SineGenerator(const string& audio_dev, int channel)
       : audio_io(audio_dev, channel), pos(0), fq(0.0), level(0.0),
-        sample_rate(0)
+        sample_rate(0), phase_offset(0.0)
     {
       sample_rate = audio_io.sampleRate();
       audio_io.registerSource(this);
@@ -147,6 +147,16 @@ class SineGenerator : public Async::AudioSource
     void setLevel(float level_db)
     {
       level = powf(10.0f, level_db / 20.0f);
+    }
+
+    void setPhaseOffset(double offset_rad)
+    {
+      phase_offset = offset_rad;
+    }
+
+    bool isEnabled(void) const
+    {
+      return audio_io.mode() != AudioIO::MODE_NONE;
     }
 
     void enable(bool enable)
@@ -191,6 +201,7 @@ class SineGenerator : public Async::AudioSource
     double    fq;
     double    level;
     int       sample_rate;
+    double    phase_offset;
     
     void writeSamples(void)
     {
@@ -199,7 +210,8 @@ class SineGenerator : public Async::AudioSource
 	float buf[BLOCK_SIZE];
 	for (int i=0; i<BLOCK_SIZE; ++i)
 	{
-      	  buf[i] = level * sin(2 * M_PI * fq * (pos+i) / sample_rate);
+          buf[i] = level * sin(2 * M_PI * fq * (pos+i) / sample_rate +
+                               phase_offset);
 	}
 	written = sinkWriteSamples(buf, BLOCK_SIZE);
 	pos += written;
@@ -246,7 +258,8 @@ LocalTx::LocalTx(Config& cfg, const string& name)
     fsk_mod(0), /*fsk_valve(0),*/ input_handler(0), ptt_ctrl(0),
     audio_valve(0), siglev_sine_gen(0), ptt_hangtimer(0), ptt(0),
     last_rx_id(Rx::ID_UNKNOWN), fsk_first_packet_transmitted(false),
-    hdlc_framer_ib(0), fsk_mod_ib(0), ctrl_pty(0), audio_dev_keep_open(false)
+    hdlc_framer_ib(0), fsk_mod_ib(0), ctrl_pty(0), audio_dev_keep_open(false),
+    ctcss_rb_timer(0), ctcss_rb_phase(M_PI), ctcss_rb_ptt_pending(false)
 {
 
 } /* LocalTx::LocalTx */
@@ -255,6 +268,16 @@ LocalTx::LocalTx(Config& cfg, const string& name)
 LocalTx::~LocalTx(void)
 {
   transmit(false);
+  if ((ctcss_rb_timer != 0) && ctcss_rb_timer->isEnabled())
+  {
+    ctcss_rb_timer->setEnable(false);
+    sine_gen->enable(false);
+    if (ctcss_rb_ptt_pending)
+    {
+      setPtt(false);
+    }
+  }
+  delete ctcss_rb_timer;
   if (audio_io != 0)
   {
     audio_io->close();
@@ -406,6 +429,31 @@ bool LocalTx::initialize(void)
                    "configured now, set CTCSS_LEVEL="
                 << round(ctcss_level_db) << "." << std::endl;
     }
+  }
+
+  unsigned ctcss_rb_time = 0;
+  if (cfg.getValue(name(), "CTCSS_REVERSE_BURST", ctcss_rb_time) &&
+      (ctcss_rb_time > 0))
+  {
+    if (ctcss_rb_time > 1000)
+    {
+      cerr << "*** ERROR: Config variable " << name()
+           << "/CTCSS_REVERSE_BURST must be in the range 0-1000 ms\n";
+      return false;
+    }
+    float ctcss_rb_phase_deg = 180.0f;
+    cfg.getValue(name(), "CTCSS_REVERSE_BURST_PHASE", ctcss_rb_phase_deg);
+    if ((ctcss_rb_phase_deg <= 0.0f) || (ctcss_rb_phase_deg >= 360.0f))
+    {
+      cerr << "*** ERROR: Config variable " << name()
+           << "/CTCSS_REVERSE_BURST_PHASE must be in the range 1-359 "
+              "degrees\n";
+      return false;
+    }
+    ctcss_rb_phase = M_PI * ctcss_rb_phase_deg / 180.0;
+    ctcss_rb_timer = new Timer(ctcss_rb_time, Timer::TYPE_ONESHOT, false);
+    ctcss_rb_timer->expired.connect(
+        mem_fun(*this, &LocalTx::ctcssReverseBurstExpired));
   }
 
 #if INTERNAL_SAMPLE_RATE >= 16000
@@ -776,7 +824,15 @@ void LocalTx::enableCtcss(bool enable)
   ctcss_enable = enable;
   if (isTransmitting())
   {
-    sine_gen->enable(enable);
+    if (enable)
+    {
+      cancelCtcssReverseBurst();
+      sine_gen->enable(true);
+    }
+    else if (!startCtcssReverseBurst())
+    {
+      sine_gen->enable(false);
+    }
   }
 } /* LocalTx::enableCtcss */
 
@@ -936,10 +992,8 @@ void LocalTx::transmit(bool do_transmit)
       //return;
     }
     
-    if (ctcss_enable)
-    {
-      sine_gen->enable(true);
-    }
+    cancelCtcssReverseBurst();
+    sine_gen->enable(ctcss_enable);
 
     if (siglev_sine_gen != 0)
     {
@@ -959,7 +1013,13 @@ void LocalTx::transmit(bool do_transmit)
       audio_io->close();
     }
 
-    if (ctcss_enable)
+    if (tx_timeout_occured)
+    {
+        // The PTT has already been released so a reverse burst is pointless
+      cancelCtcssReverseBurst();
+      sine_gen->enable(false);
+    }
+    else if (ctcss_enable && !startCtcssReverseBurst())
     {
       sine_gen->enable(false);
     }
@@ -976,6 +1036,14 @@ void LocalTx::transmit(bool do_transmit)
     setIsTransmitting(false);
   }
   
+  if (!isTransmitting() && (ctcss_rb_timer != 0) &&
+      ctcss_rb_timer->isEnabled())
+  {
+      // Keep the PTT on until the CTCSS reverse burst has been transmitted
+    ctcss_rb_ptt_pending = true;
+    return;
+  }
+
   if (!setPtt(isTransmitting() && !tx_timeout_occured, true))
   {
     perror("setPin");
@@ -1050,6 +1118,50 @@ void LocalTx::pttHangtimeExpired(Timer *t)
 {
   setPtt(false);
 } /* LocalTx::pttHangtimeExpired */
+
+
+bool LocalTx::startCtcssReverseBurst(void)
+{
+  if ((ctcss_rb_timer == 0) || !sine_gen->isEnabled())
+  {
+    return false;
+  }
+  if (!ctcss_rb_timer->isEnabled())
+  {
+    sine_gen->setPhaseOffset(ctcss_rb_phase);
+    ctcss_rb_timer->setEnable(true);
+  }
+  return true;
+} /* LocalTx::startCtcssReverseBurst */
+
+
+void LocalTx::cancelCtcssReverseBurst(void)
+{
+  if ((ctcss_rb_timer == 0) || !ctcss_rb_timer->isEnabled())
+  {
+    return;
+  }
+  ctcss_rb_timer->setEnable(false);
+  ctcss_rb_ptt_pending = false;
+  sine_gen->enable(false);
+  sine_gen->setPhaseOffset(0.0);
+} /* LocalTx::cancelCtcssReverseBurst */
+
+
+void LocalTx::ctcssReverseBurstExpired(Timer *t)
+{
+  ctcss_rb_timer->setEnable(false);
+  sine_gen->enable(false);
+  sine_gen->setPhaseOffset(0.0);
+  if (ctcss_rb_ptt_pending)
+  {
+    ctcss_rb_ptt_pending = false;
+    if (!setPtt(false, true))
+    {
+      perror("setPin");
+    }
+  }
+} /* LocalTx::ctcssReverseBurstExpired */
 
 
 bool LocalTx::preTransmitterStateChange(bool do_transmit)

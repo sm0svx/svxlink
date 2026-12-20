@@ -236,12 +236,18 @@ class LocalTx : public Tx
     AfskModulator           *fsk_mod_ib;
     RefCountingPty          *ctrl_pty;
     bool                    audio_dev_keep_open;
+    Async::Timer            *ctcss_rb_timer;
+    double                  ctcss_rb_phase;
+    bool                    ctcss_rb_ptt_pending;
     
     void txTimeoutOccured(Async::Timer *t);
     bool setPtt(bool tx, bool with_hangtime=false);
     void transmit(bool do_transmit);
     void allDtmfDigitsSent(void);
     void pttHangtimeExpired(Async::Timer *t);
+    bool startCtcssReverseBurst(void);
+    void cancelCtcssReverseBurst(void);
+    void ctcssReverseBurstExpired(Async::Timer *t);
     bool preTransmitterStateChange(bool do_transmit);
     void sendFskSiglev(char rxid, uint8_t siglev);
     void sendFskDtmf(const std::string &digits, unsigned duration);
