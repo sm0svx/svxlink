@@ -237,6 +237,7 @@ class LocalTx : public Tx
     RefCountingPty          *ctrl_pty;
     bool                    audio_dev_keep_open;
     Async::Timer            *ctcss_rb_timer;
+    unsigned                ctcss_rb_time;
     double                  ctcss_rb_phase;
     bool                    ctcss_rb_ptt_pending;
     
@@ -247,7 +248,8 @@ class LocalTx : public Tx
     void pttHangtimeExpired(Async::Timer *t);
     bool startCtcssReverseBurst(void);
     void cancelCtcssReverseBurst(void);
-    void ctcssReverseBurstExpired(Async::Timer *t);
+    void ctcssReverseBurstTimeout(Async::Timer *t);
+    void ctcssReverseBurstDone(void);
     bool preTransmitterStateChange(bool do_transmit);
     void sendFskSiglev(char rxid, uint8_t siglev);
     void sendFskDtmf(const std::string &digits, unsigned duration);

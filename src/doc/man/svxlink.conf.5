@@ -2471,17 +2471,29 @@ the tone, the phase of the tone is shifted (180 degrees by default) and the
 tone is transmitted for the specified time before it is turned off. Receivers
 that support reverse burst detection, which is common in professional radios,
 will close their squelch on the phase shift so that no squelch tail is heard.
-When the transmitter is turned off, the PTT is held for the duration of the
-reverse burst and then released, after PTT_HANGTIME if that is set. A typical
-value is 150-200 ms. Default is 0 (disabled). The CTCSS_FQ and CTCSS_LEVEL
-variables must also be set.
+Receivers without reverse burst detection are not affected. A typical value is
+150-200 ms. Default is 0 (disabled). The CTCSS_FQ and CTCSS_LEVEL variables
+must also be set.
+
+The burst length is counted in audio samples so the specified time is what
+actually goes on air. The burst starts when the tone audio that is already
+buffered in the audio device has been played. When the transmitter is turned
+off, the PTT is held until the burst has been played out and is then released,
+after PTT_HANGTIME if that is set. As with PTT_HANGTIME, the transmitter is
+reported as not transmitting while the PTT is still held, which may be worth
+considering for simplex nodes and links.
+
+The burst is also sent when the tone is turned off while still transmitting,
+e.g. when using TX_CTCSS=SQL_OPEN. The option only exists for local
+transmitters. In a RemoteTrx setup it is configured in the transmitter section
+of the RemoteTrx configuration.
 
 Example: CTCSS_REVERSE_BURST=180
 .TP
 .B CTCSS_REVERSE_BURST_PHASE
-The phase shift in degrees (1-359) to apply to the CTCSS tone during the
-reverse burst. Default is 180 degrees. Some equipment use 120 or 240 degrees.
-Only used if CTCSS_REVERSE_BURST is set.
+The phase shift in degrees to apply to the CTCSS tone during the reverse
+burst. Valid values are 120 and 180. Default is 180 degrees. Only used if
+CTCSS_REVERSE_BURST is set.
 .TP
 .B PREEMPHASIS
 Enable this feature if you are modulating the FM modulator directly, like
